@@ -14,6 +14,7 @@ class SWPM_REST_API_Route {
 	protected $args       = array();
 	protected $middleware = array();
 	protected $docs       = array();
+	protected $tool       = array();
 
 	/**
 	 * @param array    $methods HTTP methods, e.g. array( 'GET' ).
@@ -59,6 +60,24 @@ class SWPM_REST_API_Route {
 		return $this;
 	}
 
+	/**
+	 * Offers this route to AI assistants as a tool on the MCP endpoint. The tool's inputs are the
+	 * route's args.
+	 *
+	 * @param string $name        Unique tool name, e.g. 'list_members'.
+	 * @param string $title       Short name shown to people.
+	 * @param string $description Tells the AI what the tool does and when to use it. Not translated.
+	 * @return $this
+	 */
+	public function tool( $name, $title, $description ) {
+		$this->tool = array(
+			'name'        => $name,
+			'title'       => $title,
+			'description' => $description,
+		);
+		return $this;
+	}
+
 	public function get_methods() {
 		return $this->methods;
 	}
@@ -77,6 +96,13 @@ class SWPM_REST_API_Route {
 
 	public function get_docs() {
 		return $this->docs;
+	}
+
+	/**
+	 * @return array The tool() details. Empty when the route is not offered as a tool.
+	 */
+	public function get_tool() {
+		return $this->tool;
 	}
 
 	/**

@@ -38,6 +38,10 @@ class Test_SWPM_REST_API_Auth extends SWPM_REST_API_Test_Case {
 		$this->assert_success( $this->request( 'GET', '/members', null, array(), array( 'Authorization' => 'Bearer ' . self::API_KEY ) ) );
 	}
 
+	public function test_x_api_key_header() {
+		$this->assert_success( $this->request( 'GET', '/members', null, array(), array( 'X-API-Key' => self::API_KEY ) ) );
+	}
+
 	public function test_no_key_configured_means_no_key_is_valid() {
 		$this->configure( array( 'swpm-rest-api-key' => '' ) );
 

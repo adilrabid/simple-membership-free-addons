@@ -5,6 +5,8 @@
  * $router is the SWPM_REST_API_Router this file is included from. The docs() details are not used
  * at runtime: bin/generate-openapi.php in the swpm-rest-api-dev folder reads them, together with
  * each route's args, to produce docs/openapi.yaml. Re-run it after changing this file.
+ *
+ * tool() offers a route to AI assistants on the MCP endpoint, which is registered in swpm-rest-api.php.
  */
 
 //Direct access to this file is not permitted
@@ -30,6 +32,11 @@ $level_id_arg  = array( 'id' => array( 'description' => __( 'Unique identifier o
 $router->get( '/members', array( $members, 'get_items' ) )
 	->args( $members->get_collection_params() )
 	->middleware( $read_access )
+	->tool(
+		'list_members',
+		'List members',
+		'List and search membership profiles. Filters combine. Returns data (the members) and meta (total, total_pages, has_more).'
+	)
 	->docs(
 		array(
 			'operation'  => 'listMembers',
@@ -43,6 +50,11 @@ $router->get( '/members', array( $members, 'get_items' ) )
 $router->post( '/members', array( $members, 'create_item' ) )
 	->args( SWPM_REST_API_Member_Validator::get_route_args( true ) )
 	->middleware( $write_access )
+	->tool(
+		'create_member',
+		'Create member',
+		'Create a membership profile and the WordPress user account behind it. The username cannot be changed later. Without account_state, the level decides the status (email activation gives activation_required and sends the activation email).'
+	)
 	->docs(
 		array(
 			'operation'   => 'createMember',
@@ -58,6 +70,11 @@ $router->post( '/members', array( $members, 'create_item' ) )
 $router->get( '/members/{id}', array( $members, 'get_item' ) )
 	->args( $member_id_arg )
 	->middleware( $read_access )
+	->tool(
+		'get_member',
+		'Get member',
+		'Get one membership profile by member id, including its level name, expiry date and linked WordPress user id.'
+	)
 	->docs(
 		array(
 			'operation' => 'getMember',
@@ -70,6 +87,11 @@ $router->get( '/members/{id}', array( $members, 'get_item' ) )
 $router->match( $update_methods, '/members/{id}', array( $members, 'update_item' ) )
 	->args( array_merge( $member_id_arg, SWPM_REST_API_Member_Validator::get_route_args() ) )
 	->middleware( $write_access )
+	->tool(
+		'update_member',
+		'Update member',
+		'Change fields on a membership profile. Only the fields you pass are changed. Email, name and password changes also update the WordPress user; a level change also updates their WordPress role. The username cannot be changed. To suspend a member, set account_state to inactive.'
+	)
 	->docs(
 		array(
 			'operation'   => 'updateMember',
@@ -84,6 +106,11 @@ $router->match( $update_methods, '/members/{id}', array( $members, 'update_item'
 $router->delete( '/members/{id}', array( $members, 'delete_item' ) )
 	->args( $member_id_arg )
 	->middleware( $write_access )
+	->tool(
+		'delete_member',
+		'Delete member',
+		'Permanently delete a membership profile and its WordPress user account. This cannot be undone. An administrator\'s WordPress account is never deleted. To only stop access, use update_member with account_state inactive instead.'
+	)
 	->docs(
 		array(
 			'operation'   => 'deleteMember',
@@ -101,6 +128,11 @@ $router->delete( '/members/{id}', array( $members, 'delete_item' ) )
 $router->get( '/levels', array( $levels, 'get_items' ) )
 	->args( $levels->get_collection_params() )
 	->middleware( $read_access )
+	->tool(
+		'list_levels',
+		'List membership levels',
+		'List the membership levels, with their expiry settings and how many members each has.'
+	)
 	->docs(
 		array(
 			'operation'  => 'listMembershipLevels',
@@ -114,6 +146,11 @@ $router->get( '/levels', array( $levels, 'get_items' ) )
 $router->post( '/levels', array( $levels, 'create_item' ) )
 	->args( $levels->get_write_params( true ) )
 	->middleware( $write_access )
+	->tool(
+		'create_level',
+		'Create membership level',
+		'Create a membership level. Without subscription_duration_type the level never expires. Any other type also needs subscription_period.'
+	)
 	->docs(
 		array(
 			'operation'   => 'createMembershipLevel',
@@ -129,6 +166,11 @@ $router->post( '/levels', array( $levels, 'create_item' ) )
 $router->get( '/levels/{id}', array( $levels, 'get_item' ) )
 	->args( $level_id_arg )
 	->middleware( $read_access )
+	->tool(
+		'get_level',
+		'Get membership level',
+		'Get one membership level by id.'
+	)
 	->docs(
 		array(
 			'operation' => 'getMembershipLevel',
@@ -141,6 +183,11 @@ $router->get( '/levels/{id}', array( $levels, 'get_item' ) )
 $router->match( $update_methods, '/levels/{id}', array( $levels, 'update_item' ) )
 	->args( array_merge( $level_id_arg, $levels->get_write_params() ) )
 	->middleware( $write_access )
+	->tool(
+		'update_level',
+		'Update membership level',
+		'Change fields on a membership level. Only the fields you pass are changed. Changing subscription_duration_type also needs subscription_period, unless the new type is 0.'
+	)
 	->docs(
 		array(
 			'operation'   => 'updateMembershipLevel',
@@ -155,6 +202,11 @@ $router->match( $update_methods, '/levels/{id}', array( $levels, 'update_item' )
 $router->delete( '/levels/{id}', array( $levels, 'delete_item' ) )
 	->args( array_merge( $level_id_arg, $levels->get_delete_params() ) )
 	->middleware( $write_access )
+	->tool(
+		'delete_level',
+		'Delete membership level',
+		'Permanently delete a membership level. Refused while members are assigned to it: move them to another level with update_member first. Only use force when the user explicitly accepts that those members will be left on a level that no longer exists, which breaks their access.'
+	)
 	->docs(
 		array(
 			'operation'   => 'deleteMembershipLevel',
@@ -173,6 +225,11 @@ $router->delete( '/levels/{id}', array( $levels, 'delete_item' ) )
 $router->get( '/transactions', array( $transactions, 'get_items' ) )
 	->args( $transactions->get_collection_params() )
 	->middleware( $read_access )
+	->tool(
+		'list_transactions',
+		'List payment transactions',
+		'List and search payment transactions (read-only). Filters combine. Returns data (the transactions) and meta (total, total_pages, has_more).'
+	)
 	->docs(
 		array(
 			'operation'  => 'listTransactions',
@@ -186,6 +243,11 @@ $router->get( '/transactions', array( $transactions, 'get_items' ) )
 $router->get( '/transactions/{id}', array( $transactions, 'get_item' ) )
 	->args( array( 'id' => array( 'description' => __( 'Post id of the transaction record.', 'swpm-rest-api' ) ) ) )
 	->middleware( $read_access )
+	->tool(
+		'get_transaction',
+		'Get payment transaction',
+		'Get one payment transaction by id.'
+	)
 	->docs(
 		array(
 			'operation' => 'getTransaction',

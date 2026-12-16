@@ -572,6 +572,7 @@ and on update.
 Temporarily set **Read Rate Limit** to `3` in the settings.
 
 - [ ] Successful responses include `X-RateLimit-Limit`, `-Remaining` and `-Reset`
+- [ ] `X-RateLimit-Remaining` goes down by exactly 1 with each request
 - [ ] The 4th read in a minute returns `429 swpm_rest_api_rate_limited` with `Retry-After`
 - [ ] Reads work again after the minute is up
 - [ ] Writes have their own count: a write still works while reads are limited
@@ -610,6 +611,21 @@ Tick **Regenerate API Key**, save, then retry a request with the old key.
 
 ---
 
+## 12. MCP endpoint
+
+This needs a site that is reachable from the internet over HTTPS. See "MCP endpoint for AI
+assistants" in the API reference for how to connect Claude and Claude Code.
+
+- [ ] The address is shown under **AI Connector Address (MCP)** in the settings
+- [ ] Opening the address in a browser returns `401`
+- [ ] Claude connects and lists 12 tools with write access on, and 6 (read-only) with it off
+- [ ] "How many active members do I have?" gives the number on the Members screen
+- [ ] Creating, updating and deleting a test member works, and Claude asks before each change
+- [ ] With a wrong key, Claude fails to connect or reports an authentication error
+- [ ] Each tool call appears in the debug log as a request to the matching route
+
+---
+
 ## Next: automated tests
 
 Most of this manual pass is also covered by the PHPUnit tests in `swpm-rest-api-dev/tests/`. Run
@@ -628,5 +644,6 @@ logging in on the front end, the admin screens, and real PayPal and Stripe sandb
 | `403 swpm_rest_api_disabled` | "Enable REST API" is unticked |
 | `403 swpm_rest_api_write_disabled` | "Allow write access" is unticked |
 | `429 swpm_rest_api_rate_limited` | A rate limit was reached; see `Retry-After` |
+| An MCP client cannot connect, but `curl` works | The client's server is blocked by a firewall or security plugin, or the `Authorization` header is removed on the way. Try the `X-API-Key` header |
 | White screen / empty response on a write | A `wp_die()` path was reached. Capture the request and report it — the add-on is meant to prevent every one of these |
 | `rest_forbidden` rather than an `swpm_` code | A WordPress-level block (security plugin, or REST API disabled site-wide) before the add-on ever runs |

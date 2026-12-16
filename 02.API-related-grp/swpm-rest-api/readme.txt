@@ -57,8 +57,8 @@ Full details are in `docs/api-reference.md`, and the machine-readable contract i
 
 Two credential types are accepted.
 
-1. **API key.** Send the key from the settings menu in an `X-SWPM-API-Key` request header. An
-   `Authorization: Bearer <key>` header works too. The key is deliberately not accepted as a query
+1. **API key.** Send the key from the settings menu in an `X-SWPM-API-Key` request header.
+   `Authorization: Bearer <key>` and `X-API-Key` headers work too. The key is deliberately not accepted as a query
    string parameter, because query strings are recorded in server access logs, browser history and
    referrer headers.
 2. **WordPress user.** Any request authenticated as a WordPress user who holds the membership
@@ -102,8 +102,12 @@ are not recognised.
 
 = Can I use this to let an AI assistant work with my membership site? =
 
-Yes. The API is plain authenticated HTTP and JSON, so it can be called from an MCP server, a
-ChatGPT action, a Gemini function call, or any agent framework that can make an HTTP request.
+Yes. The add-on includes an MCP endpoint, which is what AI assistants use to connect to other
+systems. In Claude, add a custom connector with the "AI Connector Address" and API key from the
+settings. Your site must be reachable from the internet over HTTPS. Keep "Allow write access" off
+unless you want the assistant to be able to change or delete members.
+
+Other tools can call the REST API directly, since it is plain authenticated HTTP and JSON.
 
 = Does this replace the older API add-on? =
 
@@ -150,6 +154,11 @@ transactions, listing, searching and deletion, over the standard REST infrastruc
 * `docs/openapi.yaml` is now generated from the route definitions.
 * Fixed membership_level_name coming back empty for a level created earlier in the same PHP request
   (for example, in a REST batch request).
+* Added an MCP endpoint (`/wp-json/swpm/v1/mcp`) so AI assistants such as Claude can connect to the
+  site directly, with the address shown in the settings.
+* The API key is now also accepted in an `X-API-Key` header.
+* Fixed the rate limits counting one request several times. Reads also used up the write limit, and
+  one wrong key counted as several failed attempts.
 
 = 1.0 =
 * First release.

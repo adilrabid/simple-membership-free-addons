@@ -7,6 +7,10 @@
  * deciding whether a request may reach its callback. A middleware is a callable that receives the
  * request and the part of its name after the colon ('read' for 'auth:read'), and returns true to
  * continue or a WP_Error to stop.
+ *
+ * After sending a request to its callback, WordPress runs the permission_callback of every method
+ * on the same path again, to build the 'Allow' response header. A middleware that counts or records
+ * something must skip that when its third argument, $is_repeat, is true.
  */
 class SWPM_REST_API_Router {
 
@@ -15,10 +19,18 @@ class SWPM_REST_API_Router {
 	protected $middleware = array();
 
 	/**
+	 * The requests that have already been through a permission check.
+	 *
+	 * @var SplObjectStorage
+	 */
+	protected $checked_requests;
+
+	/**
 	 * @param string $namespace
 	 */
 	public function __construct( $namespace ) {
-		$this->namespace = $namespace;
+		$this->namespace        = $namespace;
+		$this->checked_requests = new SplObjectStorage();
 	}
 
 	/**
@@ -72,7 +84,10 @@ class SWPM_REST_API_Router {
 				'callback'            => $route->get_handler(),
 				'args'                => $route->get_args(),
 				'permission_callback' => function ( $request ) use ( $route ) {
-					return $this->run_middleware( $route, $request );
+					$is_repeat = isset( $this->checked_requests[ $request ] );
+					$this->checked_requests[ $request ] = true;
+
+					return $this->run_middleware( $route, $request, $is_repeat );
 				},
 			);
 		}
@@ -90,9 +105,10 @@ class SWPM_REST_API_Router {
 	 *
 	 * @param SWPM_REST_API_Route $route
 	 * @param WP_REST_Request     $request
+	 * @param bool                $is_repeat True when this request has been checked before.
 	 * @return true|WP_Error
 	 */
-	public function run_middleware( $route, $request ) {
+	public function run_middleware( $route, $request, $is_repeat = false ) {
 		$names = $route->get_middleware();
 
 		if ( empty( $names ) ) {
@@ -107,7 +123,7 @@ class SWPM_REST_API_Router {
 				return $this->misconfigured_route_error();
 			}
 
-			$result = call_user_func( $this->middleware[ $parts[0] ], $request, $parameter );
+			$result = call_user_func( $this->middleware[ $parts[0] ], $request, $parameter, $is_repeat );
 
 			if ( true !== $result ) {
 				return $result;

@@ -5,8 +5,9 @@
  *
  * Two credential types are accepted:
  *
- * 1) An API key sent in the 'X-SWPM-API-Key' request header (an 'Authorization: Bearer <key>'
- *    header is accepted as well, since a lot of HTTP clients make that one easier to configure).
+ * 1) An API key sent in the 'X-SWPM-API-Key' request header. 'Authorization: Bearer <key>' and
+ *    'X-API-Key' are accepted as well, because some clients can only send those (Claude's custom
+ *    connectors are one example).
  * 2) A logged in WordPress user who holds the SWPM management permission. This covers WordPress
  *    Application Passwords and the cookie + nonce authentication used from the admin dashboard.
  *
@@ -71,10 +72,11 @@ class SWPM_REST_API_Auth {
 	 * The 'auth' middleware.
 	 *
 	 * @param WP_REST_Request $request
-	 * @param string          $scope Either self::SCOPE_READ or self::SCOPE_WRITE.
+	 * @param string          $scope     Either self::SCOPE_READ or self::SCOPE_WRITE.
+	 * @param bool            $is_repeat True when this request has already been counted and logged.
 	 * @return true|WP_Error
 	 */
-	public static function check_permission( $request, $scope ) {
+	public static function check_permission( $request, $scope, $is_repeat = false ) {
 		if ( ! self::is_api_enabled() ) {
 			return new WP_Error(
 				'swpm_rest_api_disabled',
@@ -95,7 +97,7 @@ class SWPM_REST_API_Auth {
 		$authenticated_via = self::authenticate( $request );
 
 		if ( empty( $authenticated_via ) ) {
-			if ( ! empty( $provided_key ) ) {
+			if ( ! empty( $provided_key ) && ! $is_repeat ) {
 				SWPM_REST_API_Rate_Limiter::record_failed_auth();
 			}
 
@@ -117,7 +119,9 @@ class SWPM_REST_API_Auth {
 			);
 		}
 
-		self::log_request( $request, $authenticated_via, $scope );
+		if ( ! $is_repeat ) {
+			self::log_request( $request, $authenticated_via, $scope );
+		}
 
 		/**
 		 * Lets other code veto an authenticated request (IP allowlists, per key scopes etc.).
@@ -178,7 +182,21 @@ class SWPM_REST_API_Auth {
 	}
 
 	/**
-	 * Reads the API key from the 'X-SWPM-API-Key' header, or from an 'Authorization: Bearer' header.
+	 * Gives one request the API key of another, for a request this addon makes on a client's behalf.
+	 *
+	 * @param WP_REST_Request $from
+	 * @param WP_REST_Request $to
+	 */
+	public static function copy_api_key( $from, $to ) {
+		$key = self::get_key_from_request( $from );
+
+		if ( '' !== $key ) {
+			$to->set_header( 'X-SWPM-API-Key', $key );
+		}
+	}
+
+	/**
+	 * Reads the API key from the 'X-SWPM-API-Key', 'Authorization: Bearer' or 'X-API-Key' header.
 	 *
 	 * @param WP_REST_Request $request
 	 * @return string
@@ -194,7 +212,7 @@ class SWPM_REST_API_Auth {
 			return trim( substr( $authorization, 7 ) );
 		}
 
-		return '';
+		return trim( (string) $request->get_header( 'x_api_key' ) );
 	}
 
 	/**

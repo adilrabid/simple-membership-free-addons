@@ -84,5 +84,17 @@ if ( ! defined( 'ABSPATH' ) ) {
 				</p>
 			</td>
 		</tr>
+		<tr>
+			<th scope="row"><?php echo SwpmUtils::_( 'AI Connector Address (MCP)' ); ?></th>
+			<td>
+				<input type="text" size="70" value="<?php echo esc_attr( $mcp_url ); ?>" readonly="readonly" onfocus="this.select();" />
+				<p class="description">
+					<?php echo SwpmUtils::_( 'Lets AI assistants such as Claude work with your members, levels and transactions. The site must be reachable from the internet over HTTPS. The assistant can only change data if write access is allowed above.' ); ?>
+				</p>
+				<p class="description">
+					<?php echo SwpmUtils::_( 'To connect Claude: open Customize > Connectors in Claude, choose Add custom connector and paste this address. Then select API key as the sign-in method, paste your API key and send it as Authorization: Bearer.' ); ?>
+				</p>
+			</td>
+		</tr>
 	</tbody>
 </table>

@@ -35,8 +35,9 @@ Every route requires authentication. Two credential types are accepted.
 X-SWPM-API-Key: YOUR_API_KEY
 ```
 
-An `Authorization: Bearer YOUR_API_KEY` header works identically, for clients that make bearer
-tokens easier to configure.
+`Authorization: Bearer YOUR_API_KEY` and `X-API-Key: YOUR_API_KEY` work identically, for clients
+that can only send those. Use `X-API-Key` if the server removes the `Authorization` header, or if
+another plugin (a JWT login plugin, for example) handles bearer tokens itself.
 
 The key is **not** accepted as a query string parameter. Query strings end up in server access
 logs, browser history and referrer headers, so a key sent that way should be considered
@@ -519,6 +520,59 @@ row was written for them.
 
 ---
 
+## MCP endpoint for AI assistants
+
+`POST /mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server. AI assistants
+connect to it and use the routes above as tools, so nothing has to be installed on a computer.
+
+```
+https://your-site.com/wp-json/swpm/v1/mcp
+```
+
+### Connect Claude (web, desktop and mobile)
+
+The site must be reachable from the internet over HTTPS on the standard port, because the requests
+come from Anthropic's servers.
+
+1. In Claude, open **Customize → Connectors**, then choose **Add custom connector**.
+2. Paste the address above (it is also shown in the add-on settings) and continue.
+3. Choose **API key** as the sign-in method and paste the key from the add-on settings.
+4. Send it as **Authorization: Bearer**. If that fails with a `401`, remove the connector and add it
+   again with the custom header `X-API-Key`.
+
+### Connect Claude Code
+
+```bash
+claude mcp add --transport http simple-membership https://your-site.com/wp-json/swpm/v1/mcp --header "X-API-Key: YOUR_API_KEY"
+```
+
+Any other MCP client that supports Streamable HTTP and custom headers can connect the same way.
+
+### Tools
+
+| Tool | Route |
+| --- | --- |
+| `list_members`, `get_member` | `GET /members`, `GET /members/{id}` |
+| `create_member`, `update_member`, `delete_member` | `POST`, `PATCH`, `DELETE` on `/members` |
+| `list_levels`, `get_level` | `GET /levels`, `GET /levels/{id}` |
+| `create_level`, `update_level`, `delete_level` | `POST`, `PATCH`, `DELETE` on `/levels` |
+| `list_transactions`, `get_transaction` | `GET /transactions`, `GET /transactions/{id}` |
+
+- The tool inputs are the route's parameters, and the same validation, rate limits and logging apply.
+- The create, update and delete tools are only offered while **Allow write access** is on.
+- A failed call is returned as a tool result marked `isError`, with the API's error code and message.
+- To offer your own route as a tool, add `->tool( $name, $title, $description )` to it in the
+  `swpm_rest_api_register_routes` action.
+
+### Protocol
+
+Stateless, with JSON responses only: no sessions and no event streams, so `GET` and `DELETE` return
+`405`. Supports protocol versions `2026-07-28`, `2025-11-25` and `2025-06-18`. Requests carrying an
+`Origin` header (those from a browser) are refused with `403` unless the origin is this site or
+Claude; see the `swpm_rest_api_mcp_allowed_origins` filter.
+
+---
+
 ## Hooks
 
 For site owners extending the add-on.
@@ -529,6 +583,7 @@ For site owners extending the add-on.
 | --- | --- |
 | `swpm_rest_api_check_permission` | Veto an authenticated request (IP allowlists, per-key scopes). Return a `WP_Error` to reject |
 | `swpm_rest_api_rate_limit` | Change the per-minute limit. Receives the limit and the bucket (`read`, `write`, `failed-auth`). Return `0` for no limit |
+| `swpm_rest_api_mcp_allowed_origins` | The browser origins that may use the MCP endpoint |
 | `swpm_rest_api_client_ip` | Supply the visitor's real IP address on a site behind a reverse proxy |
 | `swpm_rest_api_prepare_member` | Add or remove fields on a member response |
 | `swpm_rest_api_prepare_level` | Add or remove fields on a level response |
@@ -565,5 +620,7 @@ also fire when the API changes those values, so existing integrations keep worki
   and how the caller authenticated, so there is an audit trail.
 - **Rotate a leaked key** with the "Regenerate API Key" checkbox in the settings. Applications
   using the old key stop working immediately.
+- **An AI assistant connected with the API key can do everything the key allows**, including deleting
+  members while write access is on. What it reads is sent to the company that runs the assistant.
 - The API key is stored in plain text in `wp_options`, same as the older API add-on's key. Anyone
   with database or admin access can read it.

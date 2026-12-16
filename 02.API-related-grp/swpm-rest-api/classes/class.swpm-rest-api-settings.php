@@ -33,6 +33,7 @@ class SWPM_REST_API_Settings {
 		}
 
 		$api_base_url = esc_url_raw( rest_url( SWPM_REST_API_NAMESPACE ) );
+		$mcp_url      = esc_url_raw( rest_url( SWPM_REST_API_NAMESPACE . '/mcp' ) );
 
 		$rate_limit_read        = SWPM_REST_API_Rate_Limiter::get_limit( SWPM_REST_API_Rate_Limiter::BUCKET_READ );
 		$rate_limit_write       = SWPM_REST_API_Rate_Limiter::get_limit( SWPM_REST_API_Rate_Limiter::BUCKET_WRITE );

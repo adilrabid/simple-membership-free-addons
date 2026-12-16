@@ -78,6 +78,44 @@ class Test_SWPM_REST_API_Rate_Limits extends SWPM_REST_API_Test_Case {
 		$this->assertGreaterThan( time(), $headers['X-RateLimit-Reset'] );
 	}
 
+	/**
+	 * After each real request WordPress checks every method of the route again, to build the Allow
+	 * header. dispatch() alone does not do that, so it is done here.
+	 */
+	protected function request_with_allow_header( $method, $path, $key ) {
+		$request = new WP_REST_Request( $method, '/swpm/v1' . $path );
+		$request->set_header( 'X-SWPM-API-Key', $key );
+
+		return rest_send_allow_header( rest_get_server()->dispatch( $request ), rest_get_server(), $request );
+	}
+
+	public function test_a_request_is_counted_once() {
+		$this->configure(
+			array(
+				'swpm-rest-api-rate-limit-read'  => 2,
+				'swpm-rest-api-rate-limit-write' => 1,
+			)
+		);
+		$path = '/levels/' . $this->create_level();
+
+		$response = $this->request_with_allow_header( 'GET', $path, self::API_KEY );
+		$this->assertStringContainsString( 'DELETE', $response->get_headers()['Allow'] );
+
+		$this->assertSame( 200, $this->request_with_allow_header( 'GET', $path, self::API_KEY )->get_status() );
+		$this->assertSame( 429, $this->request_with_allow_header( 'GET', $path, self::API_KEY )->get_status() );
+
+		//The reads must not have used up the write limit.
+		$this->assertSame( 200, $this->request_with_allow_header( 'DELETE', $path, self::API_KEY )->get_status() );
+	}
+
+	public function test_a_wrong_key_is_counted_once() {
+		$this->configure( array( 'swpm-rest-api-rate-limit-failed-auth' => 2 ) );
+
+		$this->assertSame( 401, $this->request_with_allow_header( 'GET', '/levels/2', 'wrong' )->get_status() );
+		$this->assertSame( 401, $this->request_with_allow_header( 'GET', '/levels/2', 'wrong' )->get_status() );
+		$this->assertSame( 429, $this->request_with_allow_header( 'GET', '/levels/2', 'wrong' )->get_status() );
+	}
+
 	public function test_wrong_keys_lock_out_the_ip_address() {
 		$this->configure( array( 'swpm-rest-api-rate-limit-failed-auth' => 2 ) );
 		$wrong = array( 'X-SWPM-API-Key' => 'wrong' );

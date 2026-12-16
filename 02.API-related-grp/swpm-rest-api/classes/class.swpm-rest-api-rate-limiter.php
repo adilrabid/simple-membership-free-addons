@@ -54,13 +54,14 @@ class SWPM_REST_API_Rate_Limiter {
 	 * The 'throttle' middleware. Runs after authentication, so the client is known.
 	 *
 	 * @param WP_REST_Request $request
-	 * @param string          $bucket 'read' or 'write'.
+	 * @param string          $bucket    'read' or 'write'.
+	 * @param bool            $is_repeat True when this request has already been counted.
 	 * @return true|WP_Error
 	 */
-	public static function handle( $request, $bucket ) {
+	public static function handle( $request, $bucket, $is_repeat = false ) {
 		$limit = self::get_limit( $bucket );
 
-		if ( 0 === $limit ) {
+		if ( 0 === $limit || $is_repeat ) {
 			return true;
 		}
 

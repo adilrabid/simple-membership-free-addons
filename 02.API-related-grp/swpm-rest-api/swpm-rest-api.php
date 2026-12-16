@@ -51,12 +51,20 @@ function swpm_rest_api_register_routes() {
 	require_once SWPM_REST_API_ADDON_PATH . 'classes/class.swpm-rest-api-members-controller.php';
 	require_once SWPM_REST_API_ADDON_PATH . 'classes/class.swpm-rest-api-levels-controller.php';
 	require_once SWPM_REST_API_ADDON_PATH . 'classes/class.swpm-rest-api-transactions-controller.php';
+	require_once SWPM_REST_API_ADDON_PATH . 'classes/class.swpm-rest-api-mcp-tools.php';
+	require_once SWPM_REST_API_ADDON_PATH . 'classes/class.swpm-rest-api-mcp-server.php';
 
 	$router = new SWPM_REST_API_Router( SWPM_REST_API_NAMESPACE );
 	$router->register_middleware( 'auth', array( 'SWPM_REST_API_Auth', 'check_permission' ) );
 	$router->register_middleware( 'throttle', array( 'SWPM_REST_API_Rate_Limiter', 'handle' ) );
 
 	require SWPM_REST_API_ADDON_PATH . 'routes/api.php';
+
+	//The MCP endpoint, where AI assistants use the routes above as tools. It is not a REST resource,
+	//so it is kept out of routes/api.php and the OpenAPI file. Each tool call is throttled by the
+	//route it uses.
+	$mcp_server = new SWPM_REST_API_MCP_Server( new SWPM_REST_API_MCP_Tools( $router ) );
+	$router->match( array( 'POST', 'GET', 'DELETE' ), '/mcp', array( $mcp_server, 'handle' ) )->middleware( 'auth:read' );
 
 	/**
 	 * Lets other addons add routes and middleware to the swpm/v1 namespace.
