@@ -1,8 +1,13 @@
 /**
  * A small client for the add-on's swpm/v1 REST API.
  *
- * Every call resolves to { ok, status, body, headers } and never throws for an HTTP error, so the
- * tools can turn any failure into a message the model can act on.
+ * Every call resolves to { ok, status, body, headers } and never throws, so the tools can turn any
+ * failure into a message the model can act on. 'ok' is only true for a 2xx reply in the API's own
+ * { data: ... } format. Failures that are not an API error also carry:
+ *
+ *   problem      'network' (no complete reply), 'redirect' or 'invalid' (a reply not from the API).
+ *   detail       What happened, in words.
+ *   maybeApplied True when a create, update or delete may have gone through despite the failure.
  */
 export class SwpmApiClient {
 	/**
@@ -67,38 +72,71 @@ export class SwpmApiClient {
 	 */
 	async request(method, path, { query, body } = {}) {
 		const hasBody = body !== undefined;
+		const isWrite = method !== 'GET';
 		let response;
+		let text;
 
+		//Reading the body is inside the try too: a timeout or dropped connection can happen there.
 		try {
 			response = await this.fetch(this.buildUrl(path, query), {
 				method,
 				headers: this.headers(hasBody),
 				body: hasBody ? JSON.stringify(body) : undefined,
+				//Following a redirect can turn a POST into a GET, which would look like a successful
+				//write, and would send the API key on to the other address.
+				redirect: 'manual',
 				signal: AbortSignal.timeout(this.config.timeoutMs),
 			});
+			text = await response.text();
 		} catch (error) {
 			return {
 				ok: false,
-				status: 0,
+				status: response ? response.status : 0,
 				body: null,
 				headers: {},
-				networkError: error && error.name === 'TimeoutError' ? 'The site did not respond in time.' : String((error && error.message) || error),
+				problem: 'network',
+				detail: error && error.name === 'TimeoutError' ? 'The site did not respond in time.' : String((error && error.message) || error),
+				maybeApplied: isWrite,
 			};
 		}
 
-		const text = await response.text();
-		let parsed = null;
-		try {
-			parsed = text ? JSON.parse(text) : null;
-		} catch {
-			parsed = { raw: text.slice(0, 2000) };
-		}
-
-		return {
+		const result = {
 			ok: response.ok,
 			status: response.status,
-			body: parsed,
+			body: null,
 			headers: Object.fromEntries(response.headers.entries()),
 		};
+
+		if (response.status >= 300 && response.status < 400) {
+			return {
+				...result,
+				problem: 'redirect',
+				detail: response.headers.get('location') || 'an unknown address',
+				maybeApplied: false,
+			};
+		}
+
+		try {
+			result.body = JSON.parse(text);
+		} catch {
+			result.body = null;
+		}
+
+		const isObject = result.body !== null && typeof result.body === 'object';
+		const isApiReply = isObject && (response.ok ? 'data' in result.body : 'code' in result.body);
+
+		if (!isApiReply) {
+			return {
+				...result,
+				ok: false,
+				body: null,
+				problem: 'invalid',
+				detail: text.trim().slice(0, 300),
+				//A 4xx was refused before the API ran. Anything else may have run and then failed to reply.
+				maybeApplied: isWrite && (response.ok || response.status >= 500),
+			};
+		}
+
+		return result;
 	}
 }

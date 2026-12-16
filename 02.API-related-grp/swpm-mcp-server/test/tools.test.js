@@ -30,10 +30,13 @@ test('every tool has a unique name, a description and annotations', () => {
 	}
 });
 
-test('delete tools are marked destructive', () => {
-	assert.equal(tool('delete_member').annotations.destructiveHint, true);
-	assert.equal(tool('delete_level').annotations.destructiveHint, true);
-	assert.equal(tool('update_member').annotations.destructiveHint, false);
+test('tools that overwrite or remove data are marked destructive', () => {
+	for (const name of ['update_member', 'delete_member', 'update_level', 'delete_level']) {
+		assert.equal(tool(name).annotations.destructiveHint, true, name);
+	}
+	for (const name of ['create_member', 'create_level']) {
+		assert.equal(tool(name).annotations.destructiveHint, false, name);
+	}
 });
 
 test('tools map onto the right requests', async () => {

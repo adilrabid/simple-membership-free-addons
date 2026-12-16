@@ -64,7 +64,8 @@ const levelFields = {
 
 const READ = { readOnlyHint: true, openWorldHint: false };
 const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
-const UPDATE = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+//An update overwrites the old values, and can change a password or end a member's access.
+const UPDATE = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false };
 const DELETE = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false };
 
 /**
@@ -241,8 +242,19 @@ export function toToolResult(response) {
 }
 
 function describeError(response) {
-	if (response.networkError) {
-		return `Could not reach the site: ${response.networkError} Check that SWPM_SITE_URL is correct and the site is up.`;
+	if (response.problem) {
+		const messages = {
+			network: `Could not get a complete reply from the site: ${response.detail} Check that SWPM_SITE_URL is correct and the site is up.`,
+			redirect: `The site redirected the request to ${response.detail} and it was not followed. Nothing was changed. Set SWPM_SITE_URL to the site's final address (check https and www).`,
+			invalid: `The site returned HTTP ${response.status}, but not a reply from the membership API. A login page, a security plugin, a firewall or a PHP error can cause this. The reply started with: ${response.detail || '(empty)'}`,
+		};
+		const lines = [messages[response.problem]];
+
+		if (response.maybeApplied) {
+			lines.push('The change may or may not have been made. Read the record back to check before trying again.');
+		}
+
+		return lines.join('\n');
 	}
 
 	const body = response.body || {};

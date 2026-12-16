@@ -9,8 +9,38 @@
  *   SWPM_WP_USERNAME      A WordPress username, with SWPM_WP_APP_PASSWORD, as an alternative to
  *   SWPM_WP_APP_PASSWORD  the API key. The user needs membership management permission.
  *   SWPM_READ_ONLY        Set to 1 to offer only the read tools, whatever the site allows.
+ *   SWPM_ALLOW_HTTP       Set to 1 to allow a plain http:// address. Local development addresses
+ *                         (localhost, .test, .local) are allowed without it.
  *   SWPM_TIMEOUT_SECONDS  How long to wait for the site (default 30).
  */
+
+const isOn = (value) => ['1', 'true', 'yes'].includes(String(value || '').trim().toLowerCase());
+
+/**
+ * Checks the API address, returning the problem, or an empty string when it is fine.
+ */
+function getUrlError(apiUrl, allowHttp) {
+	let url;
+	try {
+		url = new URL(apiUrl);
+	} catch {
+		url = null;
+	}
+
+	//new URL() accepts a missing slash and takes the first path part as the host, so check that too.
+	if (!url || !/^https?:\/\/[^/]/i.test(apiUrl)) {
+		return `The site address must be a full address starting with https:// (got "${apiUrl}").`;
+	}
+
+	const isLocal = /^(localhost|127(\.\d+){3}|\[::1\])$|\.(localhost|test|local)$/.test(url.hostname);
+
+	if (url.protocol === 'http:' && !isLocal && !allowHttp) {
+		return 'The site address uses http://, which would send your API key and member data unencrypted. Use https://, or set SWPM_ALLOW_HTTP=1 if this is only a test site.';
+	}
+
+	return '';
+}
+
 export function readConfig(env = process.env) {
 	const errors = [];
 
@@ -22,8 +52,11 @@ export function readConfig(env = process.env) {
 	}
 	if (!apiUrl) {
 		errors.push('Set SWPM_SITE_URL to your WordPress site address, for example https://example.com.');
-	} else if (!/^https?:\/\//i.test(apiUrl)) {
-		errors.push(`The site address must start with https:// (got "${apiUrl}").`);
+	} else {
+		const urlError = getUrlError(apiUrl, isOn(env.SWPM_ALLOW_HTTP));
+		if (urlError) {
+			errors.push(urlError);
+		}
 	}
 
 	const apiKey = (env.SWPM_API_KEY || '').trim();
@@ -42,7 +75,7 @@ export function readConfig(env = process.env) {
 		apiKey,
 		wpUsername,
 		wpAppPassword,
-		readOnly: ['1', 'true', 'yes'].includes(String(env.SWPM_READ_ONLY || '').trim().toLowerCase()),
+		readOnly: isOn(env.SWPM_READ_ONLY),
 		timeoutMs: Number.isFinite(timeoutSeconds) && timeoutSeconds > 0 ? timeoutSeconds * 1000 : 30000,
 	};
 }

@@ -26,7 +26,8 @@ can hide them with `SWPM_READ_ONLY=1` (below).
 2. On the WordPress site, the **Simple Membership REST API** add-on, active, with **Enable REST
    API** ticked under **WP Membership > Settings > Addon Settings**. Copy the **API Key** from
    there.
-3. The site must use HTTPS. The key travels with every request.
+3. The site must use HTTPS, since the key travels with every request. The server refuses a plain
+   `http://` address, except for local ones (`localhost`, `.test`, `.local`).
 
 Then install this server's packages once, from this folder:
 
@@ -45,6 +46,7 @@ The server reads these from its environment. Your AI app passes them in (see the
 | `SWPM_WP_USERNAME`, `SWPM_WP_APP_PASSWORD` | * | Instead of the key: a WordPress admin username and an Application Password (Users > Profile > Application Passwords) |
 | `SWPM_READ_ONLY` | No | `1` to offer only the read tools |
 | `SWPM_API_URL` | No | Full API address, for a site without pretty permalinks: `https://example.com/?rest_route=/swpm/v1` |
+| `SWPM_ALLOW_HTTP` | No | `1` to allow a plain `http://` address. Only for a test site: the key and member data are sent unencrypted |
 | `SWPM_TIMEOUT_SECONDS` | No | How long to wait for the site (default 30) |
 
 ## Set up in Claude Code
@@ -112,7 +114,9 @@ before you approve them.
 | "The REST API is switched off" | Tick **Enable REST API** in the add-on settings |
 | "The API key was rejected" | The key was mistyped or regenerated |
 | "The site only allows reading" | Tick **Allow write access**, if you want Claude to make changes |
-| "Could not reach the site" | Wrong `SWPM_SITE_URL`, or the site is down |
+| "Could not get a complete reply from the site" | Wrong `SWPM_SITE_URL`, or the site is down or slow |
+| "The site redirected the request" | Use the site's final address in `SWPM_SITE_URL`, e.g. with or without `www` |
+| "Not a reply from the membership API" | A login page, security plugin, firewall or PHP error answered instead. Check the site's error log |
 | "The add-on is not active" (`rest_no_route`) | Activate the add-on, or set `SWPM_API_URL` if the site has no pretty permalinks |
 
 ## Development
