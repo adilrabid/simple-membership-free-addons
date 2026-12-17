@@ -25,6 +25,7 @@ define( 'SWPM_REST_API_NAMESPACE', 'swpm/v1' );
 
 //Load the settings handler. It only hooks into the main plugin's addon settings tab, so it is safe to load this early.
 require_once SWPM_REST_API_ADDON_PATH . 'classes/class.swpm-rest-api-rate-limiter.php';
+require_once SWPM_REST_API_ADDON_PATH . 'classes/class.swpm-rest-api-keys.php';
 require_once SWPM_REST_API_ADDON_PATH . 'classes/class.swpm-rest-api-settings.php';
 new SWPM_REST_API_Settings();
 

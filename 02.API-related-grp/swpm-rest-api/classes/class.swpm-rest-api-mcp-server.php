@@ -32,7 +32,7 @@ class SWPM_REST_API_MCP_Server {
 	const ERROR_HEADER_MISMATCH     = -32020;
 	const ERROR_UNSUPPORTED_VERSION = -32022;
 
-	//How long a client may reuse the tool list. Short, because the write access setting changes it.
+	//How long a client may reuse the tool list. Short, because the access settings change it.
 	const CACHE_MILLISECONDS = 60000;
 
 	/**

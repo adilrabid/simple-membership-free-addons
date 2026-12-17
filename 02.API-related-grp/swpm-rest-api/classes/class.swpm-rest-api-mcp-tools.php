@@ -29,7 +29,7 @@ class SWPM_REST_API_MCP_Tools {
 	}
 
 	/**
-	 * The tools the caller can use. Write tools are left out while write access is off.
+	 * The tools the caller can use. Write tools are left out for a client that may only read.
 	 *
 	 * @return array
 	 */
@@ -43,7 +43,7 @@ class SWPM_REST_API_MCP_Tools {
 				continue;
 			}
 
-			if ( ! $this->is_read_only( $route ) && ! SWPM_REST_API_Auth::is_write_enabled() ) {
+			if ( ! $this->is_read_only( $route ) && ! SWPM_REST_API_Auth::client_can_write() ) {
 				continue;
 			}
 
@@ -62,7 +62,7 @@ class SWPM_REST_API_MCP_Tools {
 	/**
 	 * Finds the route behind a tool.
 	 *
-	 * Write tools are found even while write access is off, so that calling one gets the route's
+	 * Write tools are found even for a client that may only read, so that calling one gets the route's
 	 * own explanation instead of "unknown tool".
 	 *
 	 * @param string $name
@@ -263,6 +263,7 @@ class SWPM_REST_API_MCP_Tools {
 
 		$hints = array(
 			'swpm_rest_api_write_disabled' => 'The site only allows reading. The site owner can tick "Allow write access" under WP Membership > Settings > Addon Settings. Do not retry.',
+			'swpm_rest_api_key_read_only'  => 'The site owner gave this connection read-only access. Do not retry.',
 			'swpm_rest_api_rate_limited'   => "Wait $retry_after seconds before trying again.",
 			'swpm_rest_level_in_use'       => 'Move the members with update_member, then delete the level. Do not use force unless the user has explicitly accepted that those members will lose their access.',
 		);

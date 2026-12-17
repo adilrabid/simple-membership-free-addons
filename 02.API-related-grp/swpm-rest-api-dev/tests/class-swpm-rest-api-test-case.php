@@ -20,7 +20,6 @@ abstract class SWPM_REST_API_Test_Case extends WP_UnitTestCase {
 			array(
 				'swpm-rest-api-enable'                      => '1',
 				'swpm-rest-api-enable-write'                => '1',
-				'swpm-rest-api-key'                         => self::API_KEY,
 				'swpm-rest-api-rate-limit-read'             => 0,
 				'swpm-rest-api-rate-limit-write'            => 0,
 				'swpm-rest-api-rate-limit-failed-auth'      => 0,
@@ -31,8 +30,27 @@ abstract class SWPM_REST_API_Test_Case extends WP_UnitTestCase {
 			)
 		);
 
+		delete_option( SWPM_REST_API_Keys::LAST_USED_OPTION );
+		update_option( SWPM_REST_API_Keys::OPTION, array() );
+		$this->add_key( 'testkey', self::API_KEY, true );
+
 		wp_set_current_user( 0 );
 		reset_phpmailer_instance();
+	}
+
+	/**
+	 * Stores an API key with a known value and id.
+	 */
+	protected function add_key( $id, $key, $can_write ) {
+		$keys        = SWPM_REST_API_Keys::get_all();
+		$keys[ $id ] = array(
+			'name'      => 'Name of ' . $id,
+			'hash'      => hash( 'sha256', $key ),
+			'hint'      => substr( $key, -4 ),
+			'can_write' => $can_write,
+			'created'   => time(),
+		);
+		update_option( SWPM_REST_API_Keys::OPTION, $keys );
 	}
 
 	/**
@@ -195,8 +213,8 @@ abstract class SWPM_REST_API_Test_Case extends WP_UnitTestCase {
 	 */
 	protected function clear_rate_limit_counters() {
 		$clients = array(
-			'read|api_key',
-			'write|api_key',
+			'read|key:testkey',
+			'write|key:testkey',
 			'failed-auth|' . ( isset( $_SERVER['REMOTE_ADDR'] ) ? $_SERVER['REMOTE_ADDR'] : '' ),
 		);
 

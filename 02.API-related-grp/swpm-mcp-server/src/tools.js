@@ -277,8 +277,9 @@ function describeError(response) {
 
 	const hints = {
 		swpm_rest_api_disabled: 'The REST API is switched off. The site owner can turn it on under WP Membership > Settings > Addon Settings.',
-		swpm_rest_api_unauthorized: 'The API key was rejected. Check SWPM_API_KEY against the key in the add-on settings; it changes if the key is regenerated.',
+		swpm_rest_api_unauthorized: 'The API key was rejected. It may have been mistyped in SWPM_API_KEY, or revoked in the add-on settings.',
 		swpm_rest_api_write_disabled: 'The site only allows reading. The site owner can tick "Allow write access" in the add-on settings. Do not retry.',
+		swpm_rest_api_key_read_only: 'The site owner gave this API key read-only access. Do not retry.',
 		swpm_rest_api_rate_limited: `Too many requests. Wait ${(body.data && body.data.retry_after) || 60} seconds before trying again.`,
 		swpm_rest_level_in_use: 'Move the members to another level with update_member first, then delete the level.',
 		rest_no_route: 'The add-on is not active on the site, or the site URL is wrong.',

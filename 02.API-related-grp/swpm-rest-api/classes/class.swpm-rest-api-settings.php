@@ -8,6 +8,13 @@
  */
 class SWPM_REST_API_Settings {
 
+	/**
+	 * The API key created by this request. Shown once and never stored in readable form.
+	 *
+	 * @var string
+	 */
+	protected $new_key = '';
+
 	public function __construct() {
 		//These hooks are fired from the main plugin's settings interface, so the main plugin's
 		//classes and methods can be expected to be available by the time they run.
@@ -23,14 +30,9 @@ class SWPM_REST_API_Settings {
 
 		$enable_api   = ! empty( $settings->get_value( 'swpm-rest-api-enable' ) );
 		$enable_write = ! empty( $settings->get_value( 'swpm-rest-api-enable-write' ) );
-		$api_key      = $settings->get_value( 'swpm-rest-api-key' );
-
-		if ( empty( $api_key ) ) {
-			//No key yet. Generate one so the admin has something to copy straight away.
-			$api_key = self::generate_api_key();
-			$settings->set_value( 'swpm-rest-api-key', $api_key );
-			$settings->save();
-		}
+		$api_keys     = SWPM_REST_API_Keys::get_all();
+		$last_used    = SWPM_REST_API_Keys::get_last_used();
+		$new_key      = $this->new_key;
 
 		$api_base_url = esc_url_raw( rest_url( SWPM_REST_API_NAMESPACE ) );
 		$mcp_url      = esc_url_raw( rest_url( SWPM_REST_API_NAMESPACE . '/mcp' ) );
@@ -51,7 +53,6 @@ class SWPM_REST_API_Settings {
 
 		$enable_api   = filter_input( INPUT_POST, 'swpm-rest-api-enable' );
 		$enable_write = filter_input( INPUT_POST, 'swpm-rest-api-enable-write' );
-		$regenerate   = filter_input( INPUT_POST, 'swpm-rest-api-regenerate-key' );
 
 		$settings->set_value( 'swpm-rest-api-enable', empty( $enable_api ) ? '' : '1' );
 		$settings->set_value( 'swpm-rest-api-enable-write', empty( $enable_write ) ? '' : '1' );
@@ -63,28 +64,49 @@ class SWPM_REST_API_Settings {
 			$settings->set_value( 'swpm-rest-api-rate-limit-' . $bucket, '' === $limit ? $default_limit : absint( $limit ) );
 		}
 
-		if ( ! empty( $regenerate ) ) {
-			//Any application using the old key stops working at this point, which is the intent.
-			$settings->set_value( 'swpm-rest-api-key', self::generate_api_key() );
-			SwpmLog::log_simple_debug( 'SWPM REST API: the API key was regenerated from the settings menu.', true );
-		}
-
 		$settings->save();
 
+		$error = $this->save_keys();
+
+		//The key itself must not go in this message, because the message is stored in the database.
 		$message = array(
-			'succeeded' => true,
-			'message'   => '<p>' . SwpmUtils::_( 'Settings updated!' ) . '</p>',
+			'succeeded' => '' === $error,
+			'message'   => '<p>' . ( '' === $error ? SwpmUtils::_( 'Settings updated!' ) : esc_html( $error ) ) . '</p>',
 		);
 		SwpmTransfer::get_instance()->set( 'status', $message );
 	}
 
 	/**
-	 * Creates a new random API key.
+	 * Revokes the ticked API keys and creates a new one if a name was entered.
 	 *
-	 * @return string
+	 * @return string The problem, or an empty string.
 	 */
-	public static function generate_api_key() {
-		//wp_generate_password() uses a cryptographically secure source when one is available.
-		return wp_generate_password( 64, false, false );
+	protected function save_keys() {
+		$revoke = filter_input( INPUT_POST, 'swpm-rest-api-revoke-keys', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
+
+		foreach ( is_array( $revoke ) ? $revoke : array() as $id ) {
+			$name = SWPM_REST_API_Keys::revoke( (string) $id );
+
+			if ( '' !== $name ) {
+				SwpmLog::log_simple_debug( 'SWPM REST API: API key "' . $name . '" was revoked from the settings menu.', true );
+			}
+		}
+
+		$name = sanitize_text_field( (string) filter_input( INPUT_POST, 'swpm-rest-api-new-key-name' ) );
+
+		if ( '' === $name ) {
+			return '';
+		}
+
+		$key = SWPM_REST_API_Keys::create( $name, 'write' === filter_input( INPUT_POST, 'swpm-rest-api-new-key-access' ) );
+
+		if ( is_wp_error( $key ) ) {
+			return $key->get_error_message();
+		}
+
+		$this->new_key = $key;
+		SwpmLog::log_simple_debug( 'SWPM REST API: API key "' . $name . '" was created from the settings menu.', true );
+
+		return '';
 	}
 }

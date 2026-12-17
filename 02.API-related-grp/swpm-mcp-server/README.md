@@ -1,5 +1,10 @@
 # Simple Membership MCP server
 
+> **Not released.** The add-on has its own MCP endpoint, which needs nothing installed and is the
+> recommended way to connect. See "MCP endpoint for AI assistants" in
+> `swpm-rest-api/docs/api-reference.md`. This server is kept for AI apps that can only run a local
+> server.
+
 Lets Claude (and other AI assistants that support MCP) manage a Simple Membership site: look up,
 create, update and delete members and membership levels, and read payment transactions.
 
@@ -103,7 +108,7 @@ before you approve them.
 - **Start read-only.** Leave **Allow write access** off in the add-on, or set `SWPM_READ_ONLY=1`,
   until you are comfortable with what Claude does.
 - **The API key is stored in your AI app's config file** in plain text. Anyone who can read that
-  file can use the key. If it leaks, tick **Regenerate API Key** in the add-on settings.
+  file can use the key. If it leaks, revoke it in the add-on settings and create a new one.
 - Every API call is recorded in the plugin's debug log when debug logging is on.
 
 ## Troubleshooting
@@ -112,7 +117,7 @@ before you approve them.
 | --- | --- |
 | Server does not appear or shows as failed | Run `node src/index.js` in a terminal: a missing setting is reported there. Check the path and that `npm install` was run. |
 | "The REST API is switched off" | Tick **Enable REST API** in the add-on settings |
-| "The API key was rejected" | The key was mistyped or regenerated |
+| "The API key was rejected" | The key was mistyped or revoked |
 | "The site only allows reading" | Tick **Allow write access**, if you want Claude to make changes |
 | "Could not get a complete reply from the site" | Wrong `SWPM_SITE_URL`, or the site is down or slow |
 | "The site redirected the request" | Use the site's final address in `SWPM_SITE_URL`, e.g. with or without `www` |

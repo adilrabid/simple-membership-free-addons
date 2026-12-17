@@ -43,7 +43,7 @@ class Test_SWPM_REST_API_Auth extends SWPM_REST_API_Test_Case {
 	}
 
 	public function test_no_key_configured_means_no_key_is_valid() {
-		$this->configure( array( 'swpm-rest-api-key' => '' ) );
+		delete_option( SWPM_REST_API_Keys::OPTION );
 
 		$this->assert_error( $this->request( 'GET', '/members' ), 401, 'swpm_rest_api_unauthorized' );
 	}

@@ -28,6 +28,13 @@ class SWPM_REST_API_Auth {
 	protected static $client_id = '';
 
 	/**
+	 * False when the request was made with a read-only API key.
+	 *
+	 * @var bool
+	 */
+	protected static $client_can_write = false;
+
+	/**
 	 * Is the REST API turned on in the addon settings?
 	 */
 	public static function is_api_enabled() {
@@ -51,12 +58,10 @@ class SWPM_REST_API_Auth {
 	}
 
 	/**
-	 * Returns the configured API key (empty string if one has not been generated yet).
+	 * May the client authenticated by this request change data?
 	 */
-	public static function get_api_key() {
-		$settings = SwpmSettings::get_instance();
-		$api_key  = $settings->get_value( 'swpm-rest-api-key' );
-		return empty( $api_key ) ? '' : $api_key;
+	public static function client_can_write() {
+		return self::$client_can_write && self::is_write_enabled();
 	}
 
 	/**
@@ -94,10 +99,22 @@ class SWPM_REST_API_Auth {
 			}
 		}
 
-		$authenticated_via = self::authenticate( $request );
+		$api_key = '' === $provided_key ? null : SWPM_REST_API_Keys::find( $provided_key );
 
-		if ( empty( $authenticated_via ) ) {
-			if ( ! empty( $provided_key ) && ! $is_repeat ) {
+		if ( null !== $api_key ) {
+			$authenticated_via      = 'api_key';
+			$client_name            = 'API key "' . $api_key['name'] . '"';
+			self::$client_id        = 'key:' . $api_key['id'];
+			self::$client_can_write = $api_key['can_write'];
+		} elseif ( is_user_logged_in() && SwpmUtils::has_admin_management_permission() ) {
+			//No valid API key, but a WordPress user (application password or admin cookie).
+			$authenticated_via      = 'wp_user';
+			$client_name            = 'WordPress user ' . get_current_user_id();
+			self::$client_id        = 'user:' . get_current_user_id();
+			self::$client_can_write = true;
+		} else {
+			if ( '' !== $provided_key && ! $is_repeat ) {
+				SwpmLog::log_simple_debug( 'SWPM REST API: request rejected. An invalid API key was provided.', false );
 				SWPM_REST_API_Rate_Limiter::record_failed_auth();
 			}
 
@@ -108,8 +125,6 @@ class SWPM_REST_API_Auth {
 			);
 		}
 
-		self::$client_id = 'api_key' === $authenticated_via ? 'api_key' : 'user:' . get_current_user_id();
-
 		//Anything other than an explicit read scope is treated as a write.
 		if ( self::SCOPE_READ !== $scope && ! self::is_write_enabled() ) {
 			return new WP_Error(
@@ -119,66 +134,32 @@ class SWPM_REST_API_Auth {
 			);
 		}
 
+		if ( self::SCOPE_READ !== $scope && ! self::$client_can_write ) {
+			return new WP_Error(
+				'swpm_rest_api_key_read_only',
+				__( 'This API key can only read data. Create an API key with read and write access in the addon settings if this application should be able to make changes.', 'swpm-rest-api' ),
+				array( 'status' => 403 )
+			);
+		}
+
 		if ( ! $is_repeat ) {
-			self::log_request( $request, $authenticated_via, $scope );
+			self::log_request( $request, $client_name, $scope );
+
+			if ( null !== $api_key ) {
+				SWPM_REST_API_Keys::record_use( $api_key['id'] );
+
+				if ( ! is_ssl() ) {
+					//Not fatal (it would break local development setups), but worth flagging in the debug log.
+					SwpmLog::log_simple_debug( 'SWPM REST API: warning. An API key was accepted over a non-HTTPS connection. The key is exposed in transit.', false );
+				}
+			}
 		}
 
 		/**
-		 * Lets other code veto an authenticated request (IP allowlists, per key scopes etc.).
+		 * Lets other code veto an authenticated request (IP allowlists etc.).
 		 * Return a WP_Error to reject it.
 		 */
 		return apply_filters( 'swpm_rest_api_check_permission', true, $request, $scope, $authenticated_via );
-	}
-
-	/**
-	 * Works out how (and whether) the caller is authenticated.
-	 *
-	 * @param WP_REST_Request $request
-	 * @return string Empty string when unauthenticated, otherwise 'api_key' or 'wp_user'.
-	 */
-	protected static function authenticate( $request ) {
-		if ( self::has_valid_api_key( $request ) ) {
-			return 'api_key';
-		}
-
-		//No valid API key. Fall back to the current WordPress user (application password or admin cookie).
-		if ( is_user_logged_in() && SwpmUtils::has_admin_management_permission() ) {
-			return 'wp_user';
-		}
-
-		return '';
-	}
-
-	/**
-	 * Pulls the API key out of the request headers and compares it to the configured one.
-	 *
-	 * @param WP_REST_Request $request
-	 * @return bool
-	 */
-	protected static function has_valid_api_key( $request ) {
-		$provided_key = self::get_key_from_request( $request );
-		if ( empty( $provided_key ) ) {
-			return false;
-		}
-
-		$configured_key = self::get_api_key();
-		if ( empty( $configured_key ) ) {
-			//No key configured yet, so no key can match it.
-			return false;
-		}
-
-		//hash_equals() keeps the comparison time constant so the key cannot be guessed a character at a time.
-		if ( ! hash_equals( $configured_key, $provided_key ) ) {
-			SwpmLog::log_simple_debug( 'SWPM REST API: request rejected. An invalid API key was provided.', false );
-			return false;
-		}
-
-		if ( ! is_ssl() ) {
-			//Not fatal (it would break local development setups), but worth flagging in the debug log.
-			SwpmLog::log_simple_debug( 'SWPM REST API: warning. An API key was accepted over a non-HTTPS connection. The key is exposed in transit.', false );
-		}
-
-		return true;
 	}
 
 	/**
@@ -220,16 +201,16 @@ class SWPM_REST_API_Auth {
 	 * external application (or AI agent) did on the site.
 	 *
 	 * @param WP_REST_Request $request
-	 * @param string          $authenticated_via
+	 * @param string          $client_name Who made the request.
 	 * @param string          $scope
 	 */
-	protected static function log_request( $request, $authenticated_via, $scope ) {
+	protected static function log_request( $request, $client_name, $scope ) {
 		$message = sprintf(
-			'SWPM REST API: %s %s (scope: %s, authenticated via: %s)',
+			'SWPM REST API: %s %s (scope: %s, client: %s)',
 			$request->get_method(),
 			$request->get_route(),
 			$scope,
-			$authenticated_via
+			$client_name
 		);
 		SwpmLog::log_simple_debug( $message, true );
 	}

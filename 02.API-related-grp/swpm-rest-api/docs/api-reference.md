@@ -19,9 +19,10 @@ If your site does not use pretty permalinks, the same routes are reachable as
 1. Install and activate the **Simple Membership REST API** add-on.
 2. Go to **WP Membership → Settings → Addon Settings**.
 3. Tick **Enable REST API** and save.
-4. Copy the **API Key**.
+4. Under **Create an API Key**, enter a name (for example the application it is for), choose
+   **Read only** or **Read and write**, and save. Copy the key straight away: it is shown only once.
 5. Tick **Allow write access** only if you need the create/update/delete routes. It is off by
-   default and every write route returns `403` while it stays off.
+   default and every write route returns `403` while it stays off, for every key.
 
 ---
 
@@ -38,6 +39,10 @@ X-SWPM-API-Key: YOUR_API_KEY
 `Authorization: Bearer YOUR_API_KEY` and `X-API-Key: YOUR_API_KEY` work identically, for clients
 that can only send those. Use `X-API-Key` if the server removes the `Authorization` header, or if
 another plugin (a JWT login plugin, for example) handles bearer tokens itself.
+
+Create a separate key for each application. Each key has its own rate limits and shows when it was
+last used, and revoking one does not affect the others. A read-only key gets
+`403 swpm_rest_api_key_read_only` on every write route, even while write access is on.
 
 The key is **not** accepted as a query string parameter. Query strings end up in server access
 logs, browser history and referrer headers, so a key sent that way should be considered
@@ -163,6 +168,7 @@ shape, which clients detect from the HTTP status code:
 | `swpm_rest_api_disabled` | 403 | The API is switched off in the add-on settings |
 | `swpm_rest_api_unauthorized` | 401 | Missing or invalid credentials |
 | `swpm_rest_api_write_disabled` | 403 | Write access is switched off in the add-on settings |
+| `swpm_rest_api_key_read_only` | 403 | The API key used can only read |
 | `swpm_rest_api_rate_limited` | 429 | Too many requests; see `data.retry_after` |
 | `swpm_rest_route_misconfigured` | 500 | A route has no valid middleware, so it was refused |
 | `swpm_rest_not_found` | 404 | No such member, level or transaction |
@@ -536,7 +542,7 @@ come from Anthropic's servers.
 
 1. In Claude, open **Customize → Connectors**, then choose **Add custom connector**.
 2. Paste the address above (it is also shown in the add-on settings) and continue.
-3. Choose **API key** as the sign-in method and paste the key from the add-on settings.
+3. Choose **API key** as the sign-in method and paste a key created in the add-on settings.
 4. Send it as **Authorization: Bearer**. If that fails with a `401`, remove the connector and add it
    again with the custom header `X-API-Key`.
 
@@ -559,7 +565,10 @@ Any other MCP client that supports Streamable HTTP and custom headers can connec
 | `list_transactions`, `get_transaction` | `GET /transactions`, `GET /transactions/{id}` |
 
 - The tool inputs are the route's parameters, and the same validation, rate limits and logging apply.
-- The create, update and delete tools are only offered while **Allow write access** is on.
+- The create, update and delete tools are only offered while **Allow write access** is on and the key
+  has read and write access. Claude
+  keeps the tool list it got when it connected, so after changing that setting, remove the connector
+  and add it again. Turning write access off takes effect on the site immediately either way.
 - A failed call is returned as a tool result marked `isError`, with the API's error code and message.
 - To offer your own route as a tool, add `->tool( $name, $title, $description )` to it in the
   `swpm_rest_api_register_routes` action.
@@ -581,7 +590,7 @@ For site owners extending the add-on.
 
 | Filter | Purpose |
 | --- | --- |
-| `swpm_rest_api_check_permission` | Veto an authenticated request (IP allowlists, per-key scopes). Return a `WP_Error` to reject |
+| `swpm_rest_api_check_permission` | Veto an authenticated request (IP allowlists, for example). Return a `WP_Error` to reject |
 | `swpm_rest_api_rate_limit` | Change the per-minute limit. Receives the limit and the bucket (`read`, `write`, `failed-auth`). Return `0` for no limit |
 | `swpm_rest_api_mcp_allowed_origins` | The browser origins that may use the MCP endpoint |
 | `swpm_rest_api_client_ip` | Supply the visitor's real IP address on a site behind a reverse proxy |
@@ -617,10 +626,9 @@ also fire when the API changes those values, so existing integrations keep worki
   connection.
 - **Keep write access off** unless something actually needs it.
 - **Every authenticated request is logged** to the plugin's debug log with method, route, scope
-  and how the caller authenticated, so there is an audit trail.
-- **Rotate a leaked key** with the "Regenerate API Key" checkbox in the settings. Applications
-  using the old key stop working immediately.
+  and the name of the API key (or the WordPress user id), so there is an audit trail.
+- **Revoke a leaked key** in the settings. It stops working immediately. Then create a new one for
+  that application.
 - **An AI assistant connected with the API key can do everything the key allows**, including deleting
   members while write access is on. What it reads is sent to the company that runs the assistant.
-- The API key is stored in plain text in `wp_options`, same as the older API add-on's key. Anyone
-  with database or admin access can read it.
+- Only a hash of each API key is stored, so a lost key cannot be looked up. Create a new one instead.

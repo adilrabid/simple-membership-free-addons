@@ -54,7 +54,8 @@ PHP 7.4 and the newest PHP.
 
 1. **WP Membership → Settings → Addon Settings**
 2. Tick **Enable REST API**, save.
-3. Copy the **API Key**.
+3. Under **Create an API Key**, create one named `Testing` with **Read and write** access. Copy it
+   straight away, because it is shown only once.
 4. Leave **Allow write access** unticked for now — step 6 turns it on deliberately.
 
 Also turn on the plugin's debug logging (**WP Membership → Settings → Advanced Settings**) so you
@@ -590,7 +591,7 @@ Open **WP Membership → Settings → Advanced Settings** and view the debug log
 request should have left a line like:
 
 ```
-SWPM REST API: GET /swpm/v1/members (scope: read, authenticated via: api_key)
+SWPM REST API: GET /swpm/v1/members (scope: read, client: API key "Testing")
 SWPM REST API: member record created (ID: 14).
 ```
 
@@ -602,12 +603,14 @@ That last one is worth grepping for explicitly.
 
 ---
 
-## 11. Key rotation
+## 11. API keys
 
-Tick **Regenerate API Key**, save, then retry a request with the old key.
-
-- [ ] Old key returns `401`
-- [ ] New key works
+- [ ] A new key is shown once; after leaving the page and returning, only its last 4 characters show
+- [ ] Refreshing the page straight after creating a key does not create a second one
+- [ ] A second key with the same name is refused
+- [ ] A read-only key returns `403 swpm_rest_api_key_read_only` on a write, with write access on
+- [ ] After revoking one of two keys, that one returns `401` and the other still works
+- [ ] **Last Used** changes from "Never" after a request
 
 ---
 
@@ -618,7 +621,7 @@ assistants" in the API reference for how to connect Claude and Claude Code.
 
 - [ ] The address is shown under **AI Connector Address (MCP)** in the settings
 - [ ] Opening the address in a browser returns `401`
-- [ ] Claude connects and lists 12 tools with write access on, and 6 (read-only) with it off
+- [ ] Claude connects and lists 12 tools with write access on, and 6 (read-only) with it off (reconnect after changing the setting)
 - [ ] "How many active members do I have?" gives the number on the Members screen
 - [ ] Creating, updating and deleting a test member works, and Claude asks before each change
 - [ ] With a wrong key, Claude fails to connect or reports an authentication error
@@ -640,9 +643,10 @@ logging in on the front end, the admin screens, and real PayPal and Stripe sandb
 | Symptom | Likely cause |
 | --- | --- |
 | `404 rest_no_route` on every route | Add-on not active, or permalinks need flushing (**Settings → Permalinks → Save**) |
-| `401` with a key you just copied | Trailing whitespace in the header, or the key was regenerated |
+| `401` with a key you just copied | Trailing whitespace in the header, or the key was revoked |
 | `403 swpm_rest_api_disabled` | "Enable REST API" is unticked |
 | `403 swpm_rest_api_write_disabled` | "Allow write access" is unticked |
+| `403 swpm_rest_api_key_read_only` | The key was created as "Read only" |
 | `429 swpm_rest_api_rate_limited` | A rate limit was reached; see `Retry-After` |
 | An MCP client cannot connect, but `curl` works | The client's server is blocked by a firewall or security plugin, or the `Authorization` header is removed on the way. Try the `X-API-Key` header |
 | White screen / empty response on a write | A `wp_die()` path was reached. Capture the request and report it — the add-on is meant to prevent every one of these |

@@ -26,25 +26,67 @@ if ( ! defined( 'ABSPATH' ) ) {
 			<td>
 				<input type="checkbox" name="swpm-rest-api-enable-write" value="1" <?php checked( $enable_write ); ?> />
 				<p class="description">
-					<?php echo SwpmUtils::_( 'Allow API clients to create, update and delete data. Leave this off unless you need it. With it off the API is read-only, so a misconfigured or misbehaving application cannot modify or remove your members.' ); ?>
+					<?php echo SwpmUtils::_( 'Allow API clients to create, update and delete data. Leave this off unless you need it. With it off the API is read-only for every API key, so a misconfigured or misbehaving application cannot modify or remove your members.' ); ?>
 				</p>
 			</td>
 		</tr>
 		<tr>
-			<th scope="row"><?php echo SwpmUtils::_( 'API Key' ); ?></th>
+			<th scope="row"><?php echo SwpmUtils::_( 'API Keys' ); ?></th>
 			<td>
-				<input type="text" size="70" value="<?php echo esc_attr( $api_key ); ?>" readonly="readonly" onfocus="this.select();" />
-				<p class="description">
-					<?php echo SwpmUtils::_( 'Send this key in the <code>X-SWPM-API-Key</code> request header. Treat it like a password: anyone holding it has the same access to your membership data that you granted above.' ); ?>
-				</p>
+				<?php if ( '' !== $new_key ) { ?>
+					<div class="notice notice-warning inline">
+						<p><strong><?php echo SwpmUtils::_( 'Your new API key. Copy it now, because it will not be shown again:' ); ?></strong></p>
+						<p><input type="text" size="70" value="<?php echo esc_attr( $new_key ); ?>" readonly="readonly" autocomplete="off" onfocus="this.select();" /></p>
+					</div>
+				<?php } ?>
+				<?php if ( empty( $api_keys ) ) { ?>
+					<p><?php echo SwpmUtils::_( 'There are no API keys yet. Create one below.' ); ?></p>
+				<?php } else { ?>
+					<table class="widefat striped">
+						<thead>
+							<tr>
+								<th><?php echo SwpmUtils::_( 'Name' ); ?></th>
+								<th><?php echo SwpmUtils::_( 'Key' ); ?></th>
+								<th><?php echo SwpmUtils::_( 'Access' ); ?></th>
+								<th><?php echo SwpmUtils::_( 'Created' ); ?></th>
+								<th><?php echo SwpmUtils::_( 'Last Used' ); ?></th>
+								<th><?php echo SwpmUtils::_( 'Revoke' ); ?></th>
+							</tr>
+						</thead>
+						<tbody>
+							<?php foreach ( $api_keys as $key_id => $key_details ) { ?>
+								<tr>
+									<td><?php echo esc_html( $key_details['name'] ); ?></td>
+									<td><code>&hellip;<?php echo esc_html( $key_details['hint'] ); ?></code></td>
+									<td>
+										<?php echo $key_details['can_write'] ? SwpmUtils::_( 'Read and write' ) : SwpmUtils::_( 'Read only' ); ?>
+										<?php if ( $key_details['can_write'] && ! $enable_write ) { ?>
+											<br /><em><?php echo SwpmUtils::_( 'Only reading for now, because write access is off above.' ); ?></em>
+										<?php } ?>
+									</td>
+									<td><?php echo esc_html( wp_date( get_option( 'date_format' ), $key_details['created'] ) ); ?></td>
+									<td><?php echo isset( $last_used[ $key_id ] ) ? esc_html( wp_date( get_option( 'date_format' ), $last_used[ $key_id ] ) ) : SwpmUtils::_( 'Never' ); ?></td>
+									<td><input type="checkbox" name="swpm-rest-api-revoke-keys[]" value="<?php echo esc_attr( $key_id ); ?>" /></td>
+								</tr>
+							<?php } ?>
+						</tbody>
+					</table>
+					<p class="description">
+						<?php echo SwpmUtils::_( 'To cut off an application, tick Revoke and save. Its key stops working immediately and the other keys are not affected.' ); ?>
+					</p>
+				<?php } ?>
 			</td>
 		</tr>
 		<tr>
-			<th scope="row"><?php echo SwpmUtils::_( 'Regenerate API Key' ); ?></th>
+			<th scope="row"><?php echo SwpmUtils::_( 'Create an API Key' ); ?></th>
 			<td>
-				<input type="checkbox" name="swpm-rest-api-regenerate-key" value="1" />
+				<input type="text" name="swpm-rest-api-new-key-name" value="" maxlength="60" autocomplete="off" placeholder="<?php echo esc_attr( SwpmUtils::_( 'Name, e.g. Claude' ) ); ?>" />
+				<select name="swpm-rest-api-new-key-access">
+					<option value="read"><?php echo SwpmUtils::_( 'Read only' ); ?></option>
+					<option value="write"><?php echo SwpmUtils::_( 'Read and write' ); ?></option>
+				</select>
 				<p class="description">
-					<?php echo SwpmUtils::_( 'Tick this and save to issue a new API key. Any application still using the old key will stop working immediately.' ); ?>
+					<?php echo SwpmUtils::_( 'Enter a name and save to create a key. Use a separate key for each application, so you can cut one off without affecting the others. Treat a key like a password: anyone holding it has the access you give it here.' ); ?>
 				</p>
 			</td>
 		</tr>
@@ -89,10 +131,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 			<td>
 				<input type="text" size="70" value="<?php echo esc_attr( $mcp_url ); ?>" readonly="readonly" onfocus="this.select();" />
 				<p class="description">
-					<?php echo SwpmUtils::_( 'Lets AI assistants such as Claude work with your members, levels and transactions. The site must be reachable from the internet over HTTPS. The assistant can only change data if write access is allowed above.' ); ?>
+					<?php echo SwpmUtils::_( 'Lets AI assistants such as Claude work with your members, levels and transactions. The site must be reachable from the internet over HTTPS. The assistant can only change data if write access is allowed above and its API key has read and write access.' ); ?>
 				</p>
 				<p class="description">
-					<?php echo SwpmUtils::_( 'To connect Claude: open Customize > Connectors in Claude, choose Add custom connector and paste this address. Then select API key as the sign-in method, paste your API key and send it as Authorization: Bearer.' ); ?>
+					<?php echo SwpmUtils::_( 'To connect Claude: open Customize > Connectors in Claude, choose Add custom connector and paste this address. Then select API key as the sign-in method, paste an API key created above and send it as Authorization: Bearer. If you change the write access setting later, remove the connector and add it again so Claude picks up the new list of tools.' ); ?>
 				</p>
 			</td>
 		</tr>

@@ -57,7 +57,7 @@ Full details are in `docs/api-reference.md`, and the machine-readable contract i
 
 Two credential types are accepted.
 
-1. **API key.** Send the key from the settings menu in an `X-SWPM-API-Key` request header.
+1. **API key.** Create a key in the settings menu and send it in an `X-SWPM-API-Key` request header.
    `Authorization: Bearer <key>` and `X-API-Key` headers work too. The key is deliberately not accepted as a query
    string parameter, because query strings are recorded in server access logs, browser history and
    referrer headers.
@@ -86,13 +86,14 @@ Example:
   of what an external application did.
 * Requests are rate limited per minute. The read, write and failed API key limits can be changed in
   the settings.
-* If a key is exposed, tick "Regenerate API Key" in the settings and save.
+* Create a separate API key for each application. Each can be read only, and can be revoked without
+  affecting the others. Only a hash of a key is stored, so it is shown once, when it is created.
 
 == Installation ==
 
 1. Upload the `swpm-rest-api` folder to the `/wp-content/plugins/` directory
 1. Activate the plugin through the 'Plugins' menu in WordPress
-1. Go to **WP Membership > Settings > Addon Settings**, enable the REST API and copy your API key
+1. Go to **WP Membership > Settings > Addon Settings**, enable the REST API and create an API key
 
 Note: country validation needs the version of the main plugin that made
 `SwpmMiscUtils::get_countries_list()` return country codes. On an older main plugin, country codes
@@ -103,8 +104,8 @@ are not recognised.
 = Can I use this to let an AI assistant work with my membership site? =
 
 Yes. The add-on includes an MCP endpoint, which is what AI assistants use to connect to other
-systems. In Claude, add a custom connector with the "AI Connector Address" and API key from the
-settings. Your site must be reachable from the internet over HTTPS. Keep "Allow write access" off
+systems. In Claude, add a custom connector with the "AI Connector Address" from the settings and
+an API key you create there. Your site must be reachable from the internet over HTTPS. Keep "Allow write access" off
 unless you want the assistant to be able to change or delete members.
 
 Other tools can call the REST API directly, since it is plain authenticated HTTP and JSON.
@@ -156,6 +157,8 @@ transactions, listing, searching and deletion, over the standard REST infrastruc
   (for example, in a REST batch request).
 * Added an MCP endpoint (`/wp-json/swpm/v1/mcp`) so AI assistants such as Claude can connect to the
   site directly, with the address shown in the settings.
+* Replaced the single API key with a named key for each application. Each has its own read only or
+  read and write access, rate limits and last used date, and can be revoked on its own.
 * The API key is now also accepted in an `X-API-Key` header.
 * Fixed the rate limits counting one request several times. Reads also used up the write limit, and
   one wrong key counted as several failed attempts.
