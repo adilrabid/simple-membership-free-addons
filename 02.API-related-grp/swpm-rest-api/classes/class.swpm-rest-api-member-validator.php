@@ -523,8 +523,8 @@ class SWPM_REST_API_Member_Validator {
 
 		//SwpmUtils::create_wp_user() calls wp_die() when wp_create_user() rejects a username, which
 		//would tear down the REST response. WordPress' own rules are checked here first so that
-		//never happens. They are stricter than is_valid_user_name() in places: '*' passes the
-		//plugin's pattern but is stripped by sanitize_user(), and reserved logins are refused.
+		//never happens. is_valid_user_name() accepts only characters sanitize_user() keeps, so
+		//this is a safety net in case either pattern changes.
 		if ( ! validate_username( $user_name ) ) {
 			return __( 'Username is not allowed by WordPress.', 'swpm-rest-api' );
 		}
