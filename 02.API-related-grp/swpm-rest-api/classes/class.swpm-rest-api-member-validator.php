@@ -87,9 +87,10 @@ class SWPM_REST_API_Member_Validator {
 				'validate_callback' => 'rest_validate_request_arg',
 			),
 			'password'            => array(
-				'description' => __( 'Plain text password for the member. It is hashed before it is stored. When the plugin\'s Force Strong Password setting is on, it must meet that rule.', 'swpm-rest-api' ),
+				'description' => $for_create
+					? __( 'Plain text password for the member. It is hashed before it is stored. When the plugin\'s Force Strong Password setting is on, it must meet that rule. Leave it out to have a random password set; the member then sets their own with the password reset link.', 'swpm-rest-api' )
+					: __( 'Plain text password for the member. It is hashed before it is stored. When the plugin\'s Force Strong Password setting is on, it must meet that rule.', 'swpm-rest-api' ),
 				'type'        => 'string',
-				'required'    => $for_create,
 				//No sanitize_callback: a password must reach the hashing step unaltered.
 				'validate_callback' => 'rest_validate_request_arg',
 			),
@@ -238,9 +239,15 @@ class SWPM_REST_API_Member_Validator {
 			$errors['membership_level'] = $level_error;
 		}
 
-		$password_error = self::get_password_error( $password, 'swpm_reg_pass' );
-		if ( $password_error ) {
-			$errors['password'] = $password_error;
+		//No password means "set one for me", so a member can be created without anyone choosing a
+		//password for them (an AI assistant will not invent one). Same test as an empty password on update.
+		if ( '' === trim( sanitize_text_field( (string) $password ) ) ) {
+			$password = self::generate_password();
+		} else {
+			$password_error = self::get_password_error( $password, 'swpm_reg_pass' );
+			if ( $password_error ) {
+				$errors['password'] = $password_error;
+			}
 		}
 
 		$country = self::resolve_country( $request['country'] );
@@ -286,7 +293,8 @@ class SWPM_REST_API_Member_Validator {
 		}
 
 		//Used by the plugin's "complete your registration" link.
-		$member['reg_code'] = md5( uniqid() );
+		//Random, not guessable, the same as the plugin's own code since 4.9.1.
+		$member['reg_code'] = bin2hex( random_bytes( 16 ) );
 
 		$member['initial_membership_level'] = $member['membership_level'];
 
@@ -412,6 +420,23 @@ class SWPM_REST_API_Member_Validator {
 	 */
 	protected static function hash_password( $plain_password ) {
 		return SwpmUtils::encrypt_password( trim( sanitize_text_field( $plain_password ) ) );
+	}
+
+	/**
+	 * Generates a password for a member created without one.
+	 *
+	 * Letters and digits only, so sanitize_text_field() in hash_password() cannot change it and the
+	 * member and WordPress user get the same password. It always has an uppercase letter, a
+	 * lowercase letter and a digit, so it also meets the default strong password rule.
+	 *
+	 * @return string
+	 */
+	protected static function generate_password() {
+		do {
+			$password = wp_generate_password( 24, false, false );
+		} while ( ! preg_match( '~^(?=.*\d)(?=.*[A-Z])(?=.*[a-z])~', $password ) );
+
+		return $password;
 	}
 
 	/**

@@ -147,7 +147,7 @@ paths:
         - Members
       operationId: createMember
       summary: Create a member and its WordPress user
-      description: "Without account_state, the status follows the level: email activation gives activation_required, then the level default, then the global setting. Requires write access."
+      description: "Without account_state, the status follows the level: email activation gives activation_required, then the level default, then the global setting. Without password, a random password is set; it is never returned. Requires write access."
       requestBody:
         required: true
         content:
@@ -1228,7 +1228,6 @@ components:
       type: object
       required:
         - email
-        - password
         - membership_level
         - user_name
       properties:
@@ -1238,7 +1237,7 @@ components:
           description: Email address of the member.
         password:
           type: string
-          description: "Plain text password for the member. It is hashed before it is stored. When the plugin's Force Strong Password setting is on, it must meet that rule."
+          description: "Plain text password for the member. It is hashed before it is stored. When the plugin's Force Strong Password setting is on, it must meet that rule. Leave it out to have a random password set; the member then sets their own with the password reset link."
           writeOnly: true
         membership_level:
           type: integer

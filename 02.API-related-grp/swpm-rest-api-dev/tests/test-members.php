@@ -133,7 +133,6 @@ class Test_SWPM_REST_API_Members extends SWPM_REST_API_Test_Case {
 			'administrator username'         => array( 'user_name', array( 'user_name' => 'apitestadmin' ) ),
 			'existing WordPress user email'  => array( 'email', array( 'email' => 'apitestplainwp@example.com' ) ),
 			'username WordPress rejects'     => array( 'user_name', array( 'user_name' => 'bad*name' ) ),
-			'empty password'                 => array( 'password', array( 'password' => '' ) ),
 			'unknown country'                => array( 'country', array( 'country' => 'Narnia' ) ),
 		);
 
@@ -165,6 +164,58 @@ class Test_SWPM_REST_API_Members extends SWPM_REST_API_Test_Case {
 	/*
 	 * Passwords
 	 */
+
+	public function test_create_without_a_password_sets_a_random_one() {
+		//Also with the strong password rule on, which the random password must meet.
+		$this->configure( array( 'force-strong-passwords' => '1' ) );
+		$level_id = $this->create_level();
+
+		$payload = $this->member_payload( $level_id );
+		unset( $payload['password'] );
+		$first = $this->assert_success( $this->request( 'POST', '/members', $payload ), 201 );
+
+		//An empty or blank password means the same as leaving it out.
+		$second = $this->create_member( $level_id, array( 'password' => '  ' ) );
+
+		$this->assertArrayNotHasKey( 'password', $first );
+
+		$hashes = array();
+		foreach ( array( $first, $second ) as $item ) {
+			$member  = SwpmMemberUtils::get_user_by_id( $item['member_id'] );
+			$wp_user = get_user_by( 'id', $item['wp_user_id'] );
+
+			$this->assertNotEmpty( $member->password );
+			$this->assertFalse( wp_check_password( '', $member->password ) );
+			$this->assertFalse( wp_check_password( '  ', $wp_user->user_pass, $wp_user->ID ) );
+			$hashes[] = $member->password;
+		}
+
+		$this->assertNotSame( $hashes[0], $hashes[1] );
+	}
+
+	public function test_a_random_password_is_the_same_for_the_member_and_the_wordpress_user() {
+		$plain = '';
+		add_filter(
+			'random_password',
+			function ( $password, $length ) use ( &$plain ) {
+				if ( 24 === $length ) {
+					$plain = $password;
+				}
+				return $password;
+			},
+			10,
+			2
+		);
+
+		$payload = $this->member_payload( $this->create_level() );
+		unset( $payload['password'] );
+		$item = $this->assert_success( $this->request( 'POST', '/members', $payload ), 201 );
+
+		$this->assertMatchesRegularExpression( '~^[A-Za-z0-9]{24}$~', $plain );
+		$this->assertTrue( wp_check_password( $plain, SwpmMemberUtils::get_user_by_id( $item['member_id'] )->password ) );
+		$wp_user = get_user_by( 'id', $item['wp_user_id'] );
+		$this->assertTrue( wp_check_password( $plain, $wp_user->user_pass, $wp_user->ID ) );
+	}
 
 	public function test_any_non_empty_password_is_accepted_by_default() {
 		$this->create_member( $this->create_level(), array( 'password' => 'a' ) );

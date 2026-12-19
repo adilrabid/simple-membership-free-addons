@@ -53,14 +53,14 @@ $router->post( '/members', array( $members, 'create_item' ) )
 	->tool(
 		'create_member',
 		'Create member',
-		'Create a membership profile and the WordPress user account behind it. The username cannot be changed later. Without account_state, the level decides the status (email activation gives activation_required and sends the activation email).'
+		'Create a membership profile and the WordPress user account behind it. The username cannot be changed later. Without account_state, the level decides the status (email activation gives activation_required and sends the activation email). Leave password out unless the user gave you one: the site then sets a random password that nobody sees, and the member sets their own with the password reset link on the login page. Tell the user this.'
 	)
 	->docs(
 		array(
 			'operation'   => 'createMember',
 			'tag'         => 'Members',
 			'summary'     => 'Create a member and its WordPress user',
-			'description' => 'Without account_state, the status follows the level: email activation gives activation_required, then the level default, then the global setting. Requires write access.',
+			'description' => 'Without account_state, the status follows the level: email activation gives activation_required, then the level default, then the global setting. Without password, a random password is set; it is never returned. Requires write access.',
 			'resource'    => 'Member',
 			'request'     => 'MemberCreate',
 			'status'      => 201,

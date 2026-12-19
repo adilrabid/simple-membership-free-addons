@@ -162,6 +162,9 @@ transactions, listing, searching and deletion, over the standard REST infrastruc
 * The API key is now also accepted in an `X-API-Key` header.
 * Fixed the rate limits counting one request several times. Reads also used up the write limit, and
   one wrong key counted as several failed attempts.
+* The password is now optional when creating a member. Without one, a random password is set and
+  the member sets their own with the password reset link. AI assistants would not make one up.
+* A new member's registration code is now random, the same as in the main plugin.
 
 = 1.0 =
 * First release.

@@ -325,10 +325,6 @@ curl -s -X POST -H "X-SWPM-API-Key: $KEY" -H "Content-Type: application/json" \
 curl -s -X POST -H "X-SWPM-API-Key: $KEY" -H "Content-Type: application/json" \
   -d '{"user_name":"admin_clash","email":"YOUR_ADMIN_EMAIL","password":"TestPass123","membership_level":2}' "$API/members"
 
-# empty password
-curl -s -X POST -H "X-SWPM-API-Key: $KEY" -H "Content-Type: application/json" \
-  -d '{"user_name":"empty_pw","email":"empty@example.com","password":"","membership_level":2}' "$API/members"
-
 # missing required fields
 curl -s -X POST -H "X-SWPM-API-Key: $KEY" -H "Content-Type: application/json" \
   -d '{"user_name":"incomplete","email":"inc@example.com","password":"TestPass123"}' "$API/members"
@@ -380,6 +376,8 @@ Password rule:
 
 - [ ] With **Force Strong Password** off, a one-character password is accepted and can log in
 - [ ] With it on, `Ab1` and `abcdefgh1` are rejected with `data.errors.password`; `Abcdefg1` works
+- [ ] Creating a member without `password` (or with `"password":""`) returns `201`. The member
+      cannot log in until they use the password reset link on the login page, then they can
 
 New member status, when `account_state` is not sent:
 

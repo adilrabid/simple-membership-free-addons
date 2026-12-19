@@ -260,7 +260,8 @@ class Test_SWPM_REST_API_MCP extends SWPM_REST_API_Test_Case {
 		$this->assertTrue( $tools['update_member']['annotations']['destructiveHint'] );
 		$this->assertTrue( $tools['delete_member']['annotations']['destructiveHint'] );
 		$this->assertSame( array( 'id' ), $tools['update_member']['inputSchema']['required'] );
-		$this->assertSameSets( array( 'user_name', 'email', 'password', 'membership_level' ), $tools['create_member']['inputSchema']['required'] );
+		//No password: an AI assistant will not make one up, so the site sets a random one.
+		$this->assertSameSets( array( 'user_name', 'email', 'membership_level' ), $tools['create_member']['inputSchema']['required'] );
 	}
 
 	public function test_write_tools_are_hidden_and_refused_while_write_access_is_off() {
@@ -277,7 +278,9 @@ class Test_SWPM_REST_API_MCP extends SWPM_REST_API_Test_Case {
 	}
 
 	public function test_member_lifecycle() {
+		//Created the way an AI assistant does it, without a password.
 		$payload = $this->member_payload( $this->create_level() );
+		unset( $payload['password'] );
 		$member  = $this->call_tool_ok( 'create_member', $payload )['data'];
 		$id      = $member['member_id'];
 

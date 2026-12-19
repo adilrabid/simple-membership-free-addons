@@ -258,7 +258,7 @@ Requires write access.
 | --- | --- | --- | --- |
 | `user_name` | string | yes | Cannot be changed later |
 | `email` | string | yes | Must be unique among members |
-| `password` | string | yes | Must not be empty. When **Force Strong Password** is on: 8+ characters with an uppercase letter, a lowercase letter and a digit (see below) |
+| `password` | string | no | Leave it out (or send it empty) to have a random password set, see below. When **Force Strong Password** is on: 8+ characters with an uppercase letter, a lowercase letter and a digit (see below) |
 | `membership_level` | integer | yes | Must be an existing level, and not level 1 |
 | `first_name`, `last_name` | string | no | |
 | `account_state` | string | no | Defaults as described below |
@@ -283,6 +283,11 @@ When `account_state` is not sent, the status is decided the same way as front-en
 setting is on. The minimum length and pattern can be changed with the
 `swpm_reg_pass_min_length_validation` and `swpm_reg_pass_pattern_validation` filters on create, and
 the `swpm_profile_pass_` equivalents on update.
+
+**No password.** Without a `password`, the member gets a random 24-character password that is
+never returned or emailed. The member sets their own with the password reset link on the login
+page. The plugin's welcome email does not include passwords either. AI assistants create members
+this way, since they will not make up a password.
 
 Rejected if the username or email belongs to an administrator, or is already attached to an
 existing WordPress user (unless the `swpm_allow_existing_wp_user_registration` filter permits it).
