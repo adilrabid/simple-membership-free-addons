@@ -7,6 +7,7 @@
   Author URI: https://simple-membership-plugin.com/
   Description: Adds a WordPress REST API (swpm/v1 namespace) to the Simple Membership plugin so external applications, automation tools and AI agents can work with your membership data.
   Requires PHP: 7.4
+  Text Domain: swpm-rest-api
  */
 
 //Slug - swpm_rest_

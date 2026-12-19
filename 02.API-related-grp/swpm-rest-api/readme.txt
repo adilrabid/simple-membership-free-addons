@@ -165,6 +165,8 @@ transactions, listing, searching and deletion, over the standard REST infrastruc
 * The password is now optional when creating a member. Without one, a random password is set and
   the member sets their own with the password reset link. AI assistants would not make one up.
 * A new member's registration code is now random, the same as in the main plugin.
+* All text on the settings screen now uses the standard WordPress translation functions and the
+  add-on's own `swpm-rest-api` text domain, and is escaped on output.
 
 = 1.0 =
 * First release.

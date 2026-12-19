@@ -71,7 +71,7 @@ class SWPM_REST_API_Settings {
 		//The key itself must not go in this message, because the message is stored in the database.
 		$message = array(
 			'succeeded' => '' === $error,
-			'message'   => '<p>' . ( '' === $error ? SwpmUtils::_( 'Settings updated!' ) : esc_html( $error ) ) . '</p>',
+			'message'   => '<p>' . ( '' === $error ? esc_html__( 'Settings updated!', 'swpm-rest-api' ) : esc_html( $error ) ) . '</p>',
 		);
 		SwpmTransfer::get_instance()->set( 'status', $message );
 	}
