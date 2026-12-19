@@ -134,7 +134,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 					<?php echo SwpmUtils::_( 'Lets AI assistants such as Claude work with your members, levels and transactions. The site must be reachable from the internet over HTTPS. The assistant can only change data if write access is allowed above and its API key has read and write access.' ); ?>
 				</p>
 				<p class="description">
-					<?php echo SwpmUtils::_( 'To connect Claude: open Customize > Connectors in Claude, choose Add custom connector and paste this address. Then select API key as the sign-in method, paste an API key created above and send it as Authorization: Bearer. If you change the write access setting later, remove the connector and add it again so Claude picks up the new list of tools.' ); ?>
+					<?php echo SwpmUtils::_( 'To connect Claude: in Claude, open Plugins, choose Add, then Add custom connector, and paste this address into the Server URL field. Then select API key as the sign-in method, paste an API key created above and send it as Authorization: Bearer. If you change the write access setting later, remove the connector and add it again so Claude picks up the new list of tools.' ); ?>
 				</p>
 			</td>
 		</tr>

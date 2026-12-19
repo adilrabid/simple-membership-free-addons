@@ -545,11 +545,17 @@ https://your-site.com/wp-json/swpm/v1/mcp
 The site must be reachable from the internet over HTTPS on the standard port, because the requests
 come from Anthropic's servers.
 
-1. In Claude, open **Customize → Connectors**, then choose **Add custom connector**.
-2. Paste the address above (it is also shown in the add-on settings) and continue.
-3. Choose **API key** as the sign-in method and paste a key created in the add-on settings.
-4. Send it as **Authorization: Bearer**. If that fails with a `401`, remove the connector and add it
-   again with the custom header `X-API-Key`.
+1. In Claude, open **Plugins**, choose **Add**, then **Add custom connector**
+   (direct link: <https://claude.ai/customize/connectors>). On a Team or Enterprise plan, an owner
+   adds it under **Organization settings → Connectors** instead.
+2. Paste the address above into **Server URL** (it is also shown in the add-on settings as the
+   **AI Connector Address**) and give the connector a **Name**, such as your site's name.
+3. Choose **API key** as the **Sign-in method** and paste a key created in the add-on settings.
+4. Set **Send as** to **Authorization: Bearer**, then choose **Add**. If that fails with a `401`,
+   remove the connector and add it again with the extra header `X-API-Key` instead.
+5. In a chat, turn the connector on under **+ → Plugins → Connectors**.
+
+Claude's menu names change from time to time. These were checked in December 2026.
 
 ### Connect Claude Code
 
