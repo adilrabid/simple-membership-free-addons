@@ -554,6 +554,11 @@ class SWPM_REST_API_Member_Validator {
 			return __( 'Username is not allowed by WordPress.', 'swpm-rest-api' );
 		}
 
+		//validate_username() doesn't check the length, but wp_insert_user() refuses a login longer than 60 characters.
+		if ( mb_strlen( $user_name ) > 60 ) {
+			return __( 'Username cannot be longer than 60 characters.', 'swpm-rest-api' );
+		}
+
 		$members_table = $wpdb->prefix . 'swpm_members_tbl';
 		$count         = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(member_id) FROM {$members_table} WHERE user_name = %s", $user_name ) );
 
